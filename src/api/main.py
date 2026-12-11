@@ -1,6 +1,6 @@
 """
 FastAPI main server
-Endpoints for AI Conversation Intelligence System
+Endpoints for ConvoSphere
 """
 
 import logging
@@ -56,14 +56,14 @@ app = FastAPI(
 )
 
 # Add CORS middleware
+origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # ============================================================================
 # Health Check Endpoints
@@ -139,7 +139,7 @@ async def process_conversation(request: TranscriptionRequest):
 
         # Step 2: Chunk
         chunker = get_chunker()
-        chunks = chunker.chunk(text, method="paragraphs")
+        chunks = chunker.chunk(text, method="sentences")
 
         # Step 3: Generate embeddings
         embeddings_gen = get_embeddings_generator()
@@ -208,52 +208,53 @@ async def upload_audio_file(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/process-audio-file")
-async def process_audio_file(file: UploadFile = File(...)):
-    """Upload an audio file and process it end-to-end (transcribe -> chunk -> embed -> FAISS)"""
+@app.post("/upload", response_model=AudioUploadResponse)
+async def upload_audio_file(file: UploadFile = File(...)):
+    """Upload audio file and save it to data/uploads"""
     try:
-        # Step 1: Upload the file
-        upload_result = await upload_audio_file(file)
-        saved_filepath = Path(upload_result.filepath)
+        logger.info(f"Uploading file: {file.filename}")
         
-        # Step 2: Transcribe
-        start_time = time.time()
-        logger.info(f"Processing uploaded conversation: {saved_filepath}")
+        # Validate file format
+        ext = file.filename.split(".")[-1].lower() if "." in file.filename else ""
+        if ext not in settings.AUDIO_FORMATS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported file format: .{ext}. Supported formats are {settings.AUDIO_FORMATS}"
+            )
+            
+        # Ensure name is clean and save to UPLOAD_DIR
+        safe_filename = "".join(c for c in file.filename if c.isalnum() or c in "._-")
+        filepath = settings.UPLOAD_DIR / safe_filename
+        
+        # Write file contents
+        size_bytes = 0
+        with open(filepath, "wb") as buffer:
+            while chunk := await file.read(1024 * 1024):  # 1MB chunk size
+                buffer.write(chunk)
+                size_bytes += len(chunk)
 
-        transcriber = get_transcriber()
-        transcription_result = transcriber.transcribe(saved_filepath)
-        text = transcription_result["text"]
-
-        # Step 3: Chunk
-        chunker = get_chunker()
-        chunks = chunker.chunk(text, method="paragraphs")
-
-        # Step 4: Generate embeddings
-        embeddings_gen = get_embeddings_generator()
-        chunks_with_embeddings = embeddings_gen.embed_chunks(chunks)
-
-        # Step 5: Store in vector database
-        vector_store = get_vector_store()
-        embeddings_array = [
-            chunk.pop("embedding") for chunk in chunks_with_embeddings
-        ]
-        vector_store.add_embeddings(embeddings_array, chunks_with_embeddings)
-
-        processing_time = time.time() - start_time
-
-        return {
-            "id": saved_filepath.stem,
-            "filename": upload_result.filename,
-            "transcription": text,
-            "embedding_status": "success",
-            "vector_index_size": vector_store.index.ntotal,
-            "processing_time_seconds": processing_time,
-            "chunks_created": len(chunks),
-        }
+        # ---- NEW: enforce size limit (Groq free tier = 25 MB) ----
+        if size_bytes > settings.MAX_UPLOAD_MB * 1024 * 1024:
+            filepath.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=413,
+                detail=f"File too large. Max {settings.MAX_UPLOAD_MB} MB on the free tier.",
+            )
+        # -----------------------------------------------------------
+                
+        logger.info(f"File {file.filename} saved to {filepath} ({size_bytes} bytes)")
+        
+        return AudioUploadResponse(
+            filename=safe_filename,
+            filepath=str(filepath),
+            size_bytes=size_bytes,
+            status="uploaded"
+        )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Audio file processing failed: {e}")
+        logger.error(f"Upload failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
 
 # ============================================================================
 # RAG Retrieval Endpoints

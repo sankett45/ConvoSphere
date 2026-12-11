@@ -6,7 +6,7 @@ clear
 
 echo ""
 echo "========================================"
-echo "  AI Conversation Intelligence System"
+echo "  ConvoSphere"
 echo "========================================"
 echo ""
 

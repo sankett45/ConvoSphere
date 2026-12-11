@@ -1,18 +1,24 @@
 """
-Configuration management for AI Conversation Intelligence System
+Configuration management for ConvoSphere
 """
 
-import os
 from pathlib import Path
 from typing import Literal
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Application settings management"""
 
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
     # Application
-    APP_NAME: str = "AI Conversation Intelligence System"
+    APP_NAME: str = "ConvoSphere"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
@@ -21,27 +27,28 @@ class Settings(BaseSettings):
     API_HOST: str = "0.0.0.0"
     API_PORT: int = 8000
     API_RELOAD: bool = True
+    CORS_ORIGINS: str = "*"
+    MAX_UPLOAD_MB: int = 25
 
-    # Paths
-    PROJECT_ROOT: Path = Path(__file__).parent.parent
+    # Paths (config.py lives in the repo root, so parent = project root)
+    PROJECT_ROOT: Path = Path(__file__).resolve().parent
     DATA_DIR: Path = PROJECT_ROOT / "data"
     MODELS_DIR: Path = PROJECT_ROOT / "models"
     LOGS_DIR: Path = PROJECT_ROOT / "logs"
     UPLOAD_DIR: Path = DATA_DIR / "uploads"
 
     # Speech Recognition
-    WHISPER_MODEL: Literal["tiny", "base", "small", "medium", "large"] = "base"
     AUDIO_SAMPLE_RATE: int = 16000
     AUDIO_FORMATS: list = ["wav", "mp3", "m4a", "flac", "ogg"]
 
     # Text Processing
-    CHUNK_SIZE: int = 500  # Characters per chunk
-    CHUNK_OVERLAP: int = 100  # Overlap between chunks
-    MIN_CHUNK_SIZE: int = 100  # Minimum chunk size
+    CHUNK_SIZE: int = 500
+    CHUNK_OVERLAP: int = 100
+    MIN_CHUNK_SIZE: int = 100
 
-    # Embeddings
-    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
-    EMBEDDING_DIMENSION: int = 384
+    # Embeddings (Gemini API)
+    EMBEDDING_MODEL: str = "gemini-embedding-001"
+    EMBEDDING_DIMENSION: int = 768
     BATCH_SIZE: int = 32
 
     # Vector Database (FAISS)
@@ -50,13 +57,14 @@ class Settings(BaseSettings):
     FAISS_ENABLE_GPU: bool = False
 
     # LLM Configuration
-    LLM_PROVIDER: Literal["openai", "gemini", "groq"] = "openai"
-    OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
-    OPENAI_MODEL: str = "gpt-4"  # or "gpt-3.5-turbo"
-    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    LLM_PROVIDER: Literal["openai", "gemini", "groq"] = "groq"
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "gpt-4"
+    GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
-    GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
-    GROQ_MODEL: str = "llama3-8b-8192"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_WHISPER_MODEL: str = "whisper-large-v3-turbo"
 
     # LLM Parameters
     MAX_TOKENS: int = 2000
@@ -65,9 +73,9 @@ class Settings(BaseSettings):
     TOP_K: int = 40
 
     # RAG Configuration
-    RETRIEVAL_TOP_K: int = 5  # Top-k chunks to retrieve
-    SIMILARITY_THRESHOLD: float = 0.5
-    CONTEXT_WINDOW_SIZE: int = 2000  # Max context to pass to LLM
+    RETRIEVAL_TOP_K: int = 5
+    SIMILARITY_THRESHOLD: float = 0.4
+    CONTEXT_WINDOW_SIZE: int = 2000
 
     # Analysis Settings
     SENTIMENT_LABELS: list = ["positive", "neutral", "negative"]
@@ -75,23 +83,18 @@ class Settings(BaseSettings):
 
     # Logging
     LOG_LEVEL: str = "INFO"
-    LOG_FORMAT: str = "json"  # "json" or "standard"
+    LOG_FORMAT: str = "json"
 
     # Performance
     ENABLE_CACHING: bool = True
-    CACHE_TTL: int = 3600  # 1 hour in seconds
+    CACHE_TTL: int = 3600
     ENABLE_ASYNC_PROCESSING: bool = True
     MAX_WORKERS: int = 4
 
     # Timeouts
-    TRANSCRIPTION_TIMEOUT: int = 300  # 5 minutes
-    LLM_TIMEOUT: int = 120  # 2 minutes
-    EMBEDDING_TIMEOUT: int = 60  # 1 minute
-
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        case_sensitive = True
+    TRANSCRIPTION_TIMEOUT: int = 300
+    LLM_TIMEOUT: int = 120
+    EMBEDDING_TIMEOUT: int = 60
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -106,11 +109,3 @@ class Settings(BaseSettings):
 settings = Settings()
 
 # Validate API keys
-if settings.LLM_PROVIDER == "openai" and not settings.OPENAI_API_KEY:
-    raise ValueError("OPENAI_API_KEY environment variable not set")
-
-if settings.LLM_PROVIDER == "gemini" and not settings.GEMINI_API_KEY:
-    raise ValueError("GEMINI_API_KEY environment variable not set")
-
-if settings.LLM_PROVIDER == "groq" and not settings.GROQ_API_KEY:
-    raise ValueError("GROQ_API_KEY environment variable not set")

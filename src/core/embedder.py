@@ -1,182 +1,95 @@
 """
-Embeddings generation module
-Converts text into vector embeddings for semantic search
+Embeddings via the Gemini API (no local model, low RAM)
 """
-
 import logging
 import asyncio
+import time
 from typing import List, Dict, Any, Union
+import httpx
 import numpy as np
-from sentence_transformers import SentenceTransformer
 from config import settings
 
 logger = logging.getLogger(__name__)
 
+EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
+MAX_BATCH = 100
+
 
 class EmbeddingsGenerator:
-    """Generates embeddings for text chunks"""
-
     def __init__(self, model_name: str = None):
-        """
-        Initialize embeddings generator
-        
-        Args:
-            model_name: Sentence-transformers model name
-        """
+        if not settings.GEMINI_API_KEY:
+            raise ValueError("GEMINI_API_KEY is required for embeddings")
         self.model_name = model_name or settings.EMBEDDING_MODEL
-        self.model = None
         self.dimension = settings.EMBEDDING_DIMENSION
-        self._load_model()
+        self.model = self.model_name  # non-None marker so /health reports ready
 
-    def _load_model(self):
-        """Load sentence-transformers model"""
-        try:
-            logger.info(f"Loading embeddings model: {self.model_name}")
-            self.model = SentenceTransformer(self.model_name)
-            logger.info(f"Model loaded successfully, dimension: {self.dimension}")
-        except Exception as e:
-            logger.error(f"Failed to load embeddings model: {e}")
-            raise
+    def _embed_batch(self, texts: List[str], task_type: str) -> List[List[float]]:
+        payload = {
+            "requests": [
+                {
+                    "model": f"models/{self.model_name}",
+                    "content": {"parts": [{"text": t}]},
+                    "taskType": task_type,
+                    "outputDimensionality": self.dimension,
+                }
+                for t in texts
+            ]
+        }
+        headers = {"x-goog-api-key": settings.GEMINI_API_KEY}
+        url = EMBED_URL.format(model=self.model_name)
+
+        for attempt in range(3):
+            r = httpx.post(url, json=payload, headers=headers, timeout=settings.EMBEDDING_TIMEOUT)
+            if r.status_code == 429 and attempt < 2:
+                time.sleep(2 * (attempt + 1))
+                continue
+            r.raise_for_status()
+            return [e["values"] for e in r.json()["embeddings"]]
 
     def encode(self, texts: Union[str, List[str]]) -> np.ndarray:
-        """
-        Generate embeddings for text(s)
-        
-        Args:
-            texts: Single text or list of texts
-            
-        Returns:
-            NumPy array of embeddings
-        """
         is_single = isinstance(texts, str)
         if is_single:
             texts = [texts]
+        # Single string = a search query; lists = documents being indexed
+        task_type = "RETRIEVAL_QUERY" if is_single else "RETRIEVAL_DOCUMENT"
 
-        try:
-            embeddings = self.model.encode(
-                texts,
-                batch_size=settings.BATCH_SIZE,
-                convert_to_numpy=True,
-                show_progress_bar=False,
-            )
+        vectors: List[List[float]] = []
+        for i in range(0, len(texts), MAX_BATCH):
+            vectors.extend(self._embed_batch(texts[i:i + MAX_BATCH], task_type))
 
-            if is_single:
-                return embeddings[0]
+        arr = np.array(vectors, dtype=np.float32)
+        # Reduced-dimension Gemini embeddings should be normalized
+        arr = arr / (np.linalg.norm(arr, axis=1, keepdims=True) + 1e-12)
+        return arr[0] if is_single else arr
 
-            return embeddings
+    def embed_chunks(self, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        embeddings = self.encode([c["text"] for c in chunks])
+        for i, chunk in enumerate(chunks):
+            chunk["embedding"] = embeddings[i].tolist()
+        return chunks
 
-        except Exception as e:
-            logger.error(f"Failed to generate embeddings: {e}")
-            raise
-
-    def embed_chunks(
-        self, chunks: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
-        """
-        Generate embeddings for text chunks
-        
-        Args:
-            chunks: List of chunk dictionaries with 'text' key
-            
-        Returns:
-            List of chunks with 'embedding' added
-        """
-        try:
-            logger.info(f"Generating embeddings for {len(chunks)} chunks")
-
-            # Extract texts
-            texts = [chunk["text"] for chunk in chunks]
-
-            # Generate embeddings
-            embeddings = self.encode(texts)
-
-            # Add embeddings to chunks
-            for i, chunk in enumerate(chunks):
-                chunk["embedding"] = embeddings[i].tolist()
-
-            logger.info(f"Generated embeddings for {len(chunks)} chunks")
-            return chunks
-
-        except Exception as e:
-            logger.error(f"Failed to embed chunks: {e}")
-            raise
-
-    async def embed_chunks_async(
-        self, chunks: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
-        """
-        Async wrapper for embedding chunks
-        
-        Args:
-            chunks: List of chunk dictionaries
-            
-        Returns:
-            List of chunks with embeddings
-        """
+    async def embed_chunks_async(self, chunks):
         loop = asyncio.get_event_loop()
         return await loop.run_in_executor(None, self.embed_chunks, chunks)
 
     def get_dimension(self) -> int:
-        """Get embedding vector dimension"""
         return self.dimension
 
-    def similarity(self, embedding1: np.ndarray, embedding2: np.ndarray) -> float:
-        """
-        Calculate cosine similarity between embeddings
-        
-        Args:
-            embedding1: First embedding vector
-            embedding2: Second embedding vector
-            
-        Returns:
-            Similarity score (0-1)
-        """
-        # Convert to numpy if needed
-        if isinstance(embedding1, list):
-            embedding1 = np.array(embedding1)
-        if isinstance(embedding2, list):
-            embedding2 = np.array(embedding2)
-
-        # Normalize vectors
-        norm1 = np.linalg.norm(embedding1)
-        norm2 = np.linalg.norm(embedding2)
-
-        if norm1 == 0 or norm2 == 0:
+    def similarity(self, embedding1, embedding2) -> float:
+        a, b = np.array(embedding1), np.array(embedding2)
+        na, nb = np.linalg.norm(a), np.linalg.norm(b)
+        if na == 0 or nb == 0:
             return 0.0
+        return float(np.dot(a, b) / (na * nb))
 
-        # Calculate cosine similarity
-        return float(
-            np.dot(embedding1, embedding2) / (norm1 * norm2)
-        )
-
-    def batch_similarity(
-        self,
-        embedding1: np.ndarray,
-        embeddings2: List[np.ndarray],
-    ) -> List[float]:
-        """
-        Calculate similarity between one embedding and multiple embeddings
-        
-        Args:
-            embedding1: Query embedding
-            embeddings2: List of embeddings to compare
-            
-        Returns:
-            List of similarity scores
-        """
-        similarities = []
-        for emb2 in embeddings2:
-            sim = self.similarity(embedding1, emb2)
-            similarities.append(sim)
-        return similarities
+    def batch_similarity(self, embedding1, embeddings2) -> List[float]:
+        return [self.similarity(embedding1, e) for e in embeddings2]
 
 
-# Global embeddings generator instance
 _embeddings_generator = None
 
 
 def get_embeddings_generator() -> EmbeddingsGenerator:
-    """Get or create singleton embeddings generator"""
     global _embeddings_generator
     if _embeddings_generator is None:
         _embeddings_generator = EmbeddingsGenerator()

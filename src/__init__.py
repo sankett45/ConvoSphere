@@ -1,5 +1,5 @@
 """
-AI Conversation Intelligence System
+ConvoSphere
 Speech-to-Text, RAG, and LLM-powered conversation analysis
 """
 

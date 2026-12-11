@@ -1,5 +1,5 @@
 """
-AI Conversation Intelligence System - Core Package
+ConvoSphere - Core Package
 """
 
 from src.core.transcriber import get_transcriber, AudioTranscriber

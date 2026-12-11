@@ -1,5 +1,5 @@
 """
-End-to-end demo of AI Conversation Intelligence System
+End-to-end demo of ConvoSphere
 """
 
 import sys
@@ -262,7 +262,7 @@ def demo_9_qa(text: str):
 def main():
     """Run all demos"""
     print("\n" + "="*80)
-    print("AI CONVERSATION INTELLIGENCE SYSTEM - DEMO")
+    print("ConvoSphere - DEMO")
     print("="*80)
 
     # Demo 1: Transcription (skip if no audio file)

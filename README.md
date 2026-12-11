@@ -1,4 +1,4 @@
-# 🚀 AI Conversation Intelligence System
+# 🚀 ConvoSphere
 
 A full-stack application that intelligently analyzes conversations using **Speech Recognition**, **Semantic Search (RAG)**, and **LLM-powered Analysis** with a modern React frontend.
 
@@ -280,7 +280,7 @@ curl -X POST "http://localhost:8000/analyze" \
 ## 🏗️ Project Structure
 
 ```
-ai_conversational/
+convosphere/
 ├── PROJECT_BRIEF.md           # Problem statement
 ├── README.md                  # This file
 ├── requirements.txt           # Dependencies

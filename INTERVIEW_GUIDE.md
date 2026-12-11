@@ -1,4 +1,4 @@
-# 🎙️ AI Conversation Intelligence System - Interview Guide
+# 🎙️ ConvoSphere - Interview Guide
 
 This guide is designed to help you explain the project clearly and confidently during an interview. It explains the project architecture, languages used, startup commands, core workflows (audio processing & RAG), and the technical challenges you solved.
 

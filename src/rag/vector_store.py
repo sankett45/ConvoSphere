@@ -227,9 +227,9 @@ class FAISSVectorStore:
 _vector_store = None
 
 
-def get_vector_store(dimension: int = 384) -> FAISSVectorStore:
+def get_vector_store(dimension: int = None) -> FAISSVectorStore:
     """Get or create singleton vector store"""
     global _vector_store
     if _vector_store is None:
-        _vector_store = FAISSVectorStore(dimension=dimension)
+        _vector_store = FAISSVectorStore(dimension=dimension or settings.EMBEDDING_DIMENSION)
     return _vector_store

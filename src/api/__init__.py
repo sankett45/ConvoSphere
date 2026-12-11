@@ -1,5 +1,5 @@
 """
-AI Conversation Intelligence System - FastAPI Package
+ConvoSphere - FastAPI Package
 """
 
 from src.api.main import app

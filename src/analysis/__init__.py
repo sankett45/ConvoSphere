@@ -1,5 +1,5 @@
 """
-AI Conversation Intelligence System - Analysis Package
+ConvoSphere - Analysis Package
 """
 
 from src.analysis.llm_client import get_llm_client, LLMClient

@@ -344,7 +344,7 @@ The entire application is built and ready to run. Simply:
 2. Start backend and frontend
 3. Open http://localhost:3000
 
-**That's it!** Enjoy your AI Conversation Intelligence System! 🚀
+**That's it!** Enjoy your ConvoSphere! 🚀
 
 ---
 

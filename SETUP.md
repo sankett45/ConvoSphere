@@ -1,8 +1,8 @@
-# 🚀 AI Conversation Intelligence System - Setup & Run Guide
+# 🚀 ConvoSphere - Setup & Run Guide
 
 ## 📋 Project Overview
 
-This is a **full-stack AI Conversation Intelligence System** combining:
+This is a **full-stack ConvoSphere** combining:
 - **Backend**: FastAPI with OpenAI Whisper, Sentence-Transformers, FAISS, and LLM analysis
 - **Frontend**: React with Vite and Tailwind CSS
 - **Features**: Transcription, Summarization, Sentiment Analysis, Action Item Extraction, Q&A, and RAG
@@ -380,8 +380,8 @@ pip install gunicorn
 gunicorn src.api.main:app -w 4 -b 0.0.0.0:8000
 
 # Docker option
-docker build -t ai-conversational-backend .
-docker run -p 8000:8000 -e OPENAI_API_KEY=$OPENAI_API_KEY ai-conversational-backend
+docker build -t convosphere-backend .
+docker run -p 8000:8000 -e OPENAI_API_KEY=$OPENAI_API_KEY convosphere-backend
 ```
 
 ### Frontend Deployment

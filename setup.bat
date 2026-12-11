@@ -5,7 +5,7 @@ REM This script sets up and runs the entire project
 cls
 echo.
 echo ========================================
-echo  AI Conversation Intelligence System
+echo  ConvoSphere
 echo ========================================
 echo.
 

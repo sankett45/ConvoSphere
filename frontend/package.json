@@ -1,7 +1,7 @@
 {
-  "name": "conversation-intelligence-ui",
+  "name": "convosphere-ui",
   "version": "1.0.0",
-  "description": "React frontend for AI Conversation Intelligence System",
+  "description": "React frontend for ConvoSphere",
   "private": true,
   "dependencies": {
     "react": "^18.2.0",

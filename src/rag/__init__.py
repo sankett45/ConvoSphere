@@ -1,5 +1,5 @@
 """
-AI Conversation Intelligence System - RAG Package
+ConvoSphere - RAG Package
 """
 
 from src.rag.vector_store import get_vector_store, FAISSVectorStore

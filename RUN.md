@@ -1,4 +1,4 @@
-# 🚀 QUICK RUN GUIDE - AI Conversation Intelligence System
+# 🚀 QUICK RUN GUIDE - ConvoSphere
 
 ## 30-Second Setup (Windows)
 

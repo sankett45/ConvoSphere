@@ -1,4 +1,4 @@
-# AI Conversation Intelligence System (Speech + RAG + LLM)
+# ConvoSphere (Speech + RAG + LLM)
 
 ## 📌 Problem Statement
 
@@ -99,7 +99,7 @@ LLM (Insights / Q&A / Analysis)
 ## 🚀 Project Structure
 
 ```
-ai_conversational/
+convosphere/
 ├── PROJECT_BRIEF.md              # This file
 ├── README.md                      # Setup & usage guide
 ├── requirements.txt               # Python dependencies

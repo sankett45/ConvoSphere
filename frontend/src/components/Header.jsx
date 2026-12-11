@@ -13,7 +13,7 @@ function Header({ onToggleSidebar, currentPageLabel }) {
             <FiMenu size={24} />
           </button>
           <h1 className="text-2xl font-bold text-gray-800">
-            {currentPageLabel || 'Conversation Intelligence'}
+            {currentPageLabel || 'ConvoSphere'}
           </h1>
         </div>
 
