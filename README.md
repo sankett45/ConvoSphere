@@ -1,453 +1,312 @@
-# 🚀 ConvoSphere
+# 🎙️ ConvoSphere
 
-A full-stack application that intelligently analyzes conversations using **Speech Recognition**, **Semantic Search (RAG)**, and **LLM-powered Analysis** with a modern React frontend.
+**AI-powered conversation intelligence.** Upload a meeting or call recording and ConvoSphere transcribes it, indexes it for semantic search, and lets you summarize it, analyze sentiment, extract action items and ask questions, all from one dashboard.
 
-## 🎯 Key Features
+🌐 **Live demo:** [convo-sphere-seven.vercel.app](https://convo-sphere-seven.vercel.app/)
 
-### 1. **Integrated Conversation Intelligence Dashboard**
-- **All-in-One Dashboard**: Summarize, analyze sentiment, extract action items, and ask questions directly from the transcription results page.
-- **State Persistence**: Your transcribed conversation and analysis reports are saved to local storage so they remain on your screen even if you switch tabs or reload the browser.
-- **Collapsible Layout**: Expand or collapse long transcripts easily with a single toggle.
-- **Robust Downloads**: Download full conversations as plain text via standard Blob buffers, avoiding length truncation bugs.
+> The backend runs on a free Render instance that sleeps when idle. The **first request after ~15 minutes can take 30–60 seconds** while it wakes up.
 
-### 2. **Speech-to-Text Transcription**
-- Convert audio files to text using OpenAI Whisper
-- Support for multiple languages
-- Segment-level timing information
-- Handles various audio formats (mp3, wav, m4a, flac)
+---
 
-### 3. **Semantic Search (RAG)**
-- Store conversation embeddings in FAISS vector database
-- Retrieve relevant chunks based on semantic similarity
-- Contextual Q&A over conversations
-- MMR (Maximal Marginal Relevance) reranking for diversity
+## 📸 Screenshots
 
-### 3. **Intelligent Summarization**
-- Full conversation summaries
-- Bullet-point key discussion points
-- Contextual business-focused summaries
-- Theme extraction
+### Main window
+![Main window](mainwindow.png)
 
-### 4. **Sentiment Analysis**
-- Overall conversation sentiment (Positive/Neutral/Negative)
-- Per-speaker sentiment analysis
-- Topic-based sentiment breakdown
-- Issue and complaint detection
-- Satisfaction level analysis
+### Upload audio
+![Audio upload](audio.png)
 
-### 5. **Action Item Extraction**
-- Identify tasks and commitments
-- Extract deadlines and dates
-- Detect decisions made
-- Identify risks and blockers
-- Generate comprehensive action plans
+### Transcript and analysis results
+![Audio result](audioresult.png)
 
-### 6. **Conversational Q&A**
-- Natural language questions about conversations
-- Confidence-weighted answers
-- Multi-question batch processing
-- Search and explain functionality
+---
 
-## 🛠️ Tech Stack
+## ✨ Features
 
-| Component | Technology |
-|-----------|-----------|
-| Backend | FastAPI + Uvicorn |
-| Speech Recognition | OpenAI Whisper |
-| LLM | OpenAI (GPT-4 / GPT-3.5) or Gemini |
-| Vector Database | FAISS |
-| Embeddings | Sentence-Transformers |
-| Language | Python 3.10+ |
+| Feature | What it does |
+|---|---|
+| **Speech-to-text** | Transcribes MP3, WAV, M4A, FLAC and OGG files with Whisper large-v3-turbo (hosted on Groq). |
+| **Semantic search (RAG)** | Splits transcripts into chunks, embeds them and stores them in FAISS for retrieval. |
+| **Summarization** | Full summary, bullet points, or a business-focused contextual summary. |
+| **Sentiment analysis** | Overall, per speaker, per topic, issue detection and satisfaction analysis. |
+| **Action items** | Tasks, decisions only, deadlines only, or risks and blockers. |
+| **Conversational Q&A** | Ask natural-language questions about a recording. |
+| **Persistent workspace** | Your transcript and analysis stay on screen across tabs and reloads (browser local storage). |
+| **Transcript tools** | Collapse or expand long transcripts, copy, and download as `.txt`. |
 
-## 📋 Prerequisites
+---
 
-- Python 3.10 or higher
-- OpenAI API key (for GPT models)
-- Or Gemini API key (for Gemini models)
-- 2GB+ RAM for embedding models
-- FFmpeg (for audio processing)
+## 🛠️ Tech stack
 
-## 🚀 Installation
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite 5, Tailwind CSS 3, Axios, React Icons |
+| Backend | Python 3.11, FastAPI, Uvicorn, Pydantic Settings |
+| Speech-to-text | Groq API, `whisper-large-v3-turbo` |
+| LLM | Groq API, `openai/gpt-oss-120b` |
+| Embeddings | Google Gemini API, `gemini-embedding-001` (768 dimensions) |
+| Vector database | FAISS (`IndexFlatL2`, persisted to disk) |
+| Hosting | Vercel (frontend), Render (backend) |
 
-### 1. Clone and Navigate
+No models run locally. Transcription, embeddings and LLM calls all go through hosted APIs, so the backend is small enough for a 512 MB free instance.
 
-```bash
-cd "ai conversational"
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    U([User]) --> FE[React + Vite<br/>Vercel]
+    FE -->|REST / JSON| API[FastAPI<br/>Render]
+
+    subgraph Processing
+        API --> T[Transcriber<br/>Groq Whisper]
+        T --> C[Chunker<br/>sentence-based]
+        C --> E[Embedder<br/>Gemini embeddings]
+        E --> V[(FAISS index)]
+    end
+
+    subgraph Analysis
+        API --> R[Retriever]
+        R --> V
+        API --> L[LLM client<br/>Groq gpt-oss-120b]
+        R --> L
+    end
 ```
 
-### 2. Create Virtual Environment
+**Pipeline for an uploaded recording**
+
+1. The React app sends the audio file to `POST /process-audio-file`.
+2. FastAPI saves it and Groq Whisper returns the transcript.
+3. The transcript is chunked by sentences (≈500 characters, 100 overlap).
+4. Gemini creates a 768-dimensional embedding for each chunk.
+5. Vectors and metadata are stored in FAISS and saved to disk.
+6. Summaries, sentiment and action items send the transcript to the LLM. Q&A either uses the transcript directly or retrieves the most relevant chunks from FAISS first.
+
+---
+
+## 🚀 Run it locally
+
+### Prerequisites
+
+- Python 3.11+
+- Node.js 18+
+- A free [Groq API key](https://console.groq.com)
+- A free [Gemini API key](https://aistudio.google.com)
+
+### 1. Clone
 
 ```bash
-# Using venv
-python -m venv venv
-
-# Activate
-# On Windows:
-venv\Scripts\activate
-# On macOS/Linux:
-source venv/bin/activate
+git clone https://github.com/<your-username>/convosphere.git
+cd convosphere
 ```
 
-### 3. Install Dependencies
+### 2. Backend
 
-```bash
+```powershell
+# Windows (PowerShell)
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
+Copy-Item .env.example .env      # then add your API keys
+$env:PYTHONPATH="."
+python -m uvicorn src.api.main:app --port 8000 --reload
 ```
-
-### 4. Set Environment Variables
-
-Create a `.env` file in the project root:
-
-```env
-# LLM Configuration
-LLM_PROVIDER=openai  # or gemini or groq
-OPENAI_API_KEY=sk-xxxxxxxxxxxxx
-# GEMINI_API_KEY=xxxxxxxxxxxxx
-# GROQ_API_KEY=xxxxxxxxxxxxx
-# GROQ_MODEL=llama-3.1-8b-instant
-
-# Application Settings
-DEBUG=True
-ENVIRONMENT=development
-LOG_LEVEL=INFO
-
-# Whisper Model
-WHISPER_MODEL=base  # tiny, base, small, medium, large
-```
-
-### 5. Install FFmpeg (if needed for audio processing)
 
 ```bash
-# Windows (using conda or scoop)
-scoop install ffmpeg
-
-# macOS
-brew install ffmpeg
-
-# Linux (Ubuntu/Debian)
-sudo apt-get install ffmpeg
+# macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env             # then add your API keys
+PYTHONPATH=. python -m uvicorn src.api.main:app --port 8000 --reload
 ```
 
-## 📖 Usage
+Open `http://localhost:8000/docs` for the interactive API docs and `http://localhost:8000/health` to check status.
 
-### Option 1: Using the FastAPI Server
-
-#### Start the Server
+### 3. Frontend
 
 ```bash
-python -m uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
+cd frontend
+cp .env.example .env             # Windows: Copy-Item .env.example .env
+npm install
+npm run dev
 ```
 
-#### API Endpoints
+Open `http://localhost:3000`.
 
-Access the interactive API documentation at: `http://localhost:8000/docs`
+---
 
-**Key Endpoints:**
+## ⚙️ Configuration
 
-- `GET /` - API information
-- `GET /health` - System health check
-- `POST /transcribe` - Transcribe audio
-- `POST /process-conversation` - End-to-end processing
-- `POST /retrieve` - Retrieve relevant context
-- `POST /summarize` - Generate summary
-- `POST /sentiment` - Analyze sentiment
-- `POST /action-items` - Extract action items
-- `POST /qa` - Answer questions
-- `POST /analyze` - Comprehensive analysis
-- `GET /vector-store/stats` - Vector store statistics
+### Backend (`.env`)
 
-### Option 2: Using Python Directly
+| Variable | Example | Purpose |
+|---|---|---|
+| `LLM_PROVIDER` | `groq` | LLM provider (`groq`, `openai` or `gemini`) |
+| `GROQ_API_KEY` | `gsk_...` | Groq key (LLM and Whisper) |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Chat model |
+| `GROQ_WHISPER_MODEL` | `whisper-large-v3-turbo` | Speech-to-text model |
+| `GEMINI_API_KEY` | `AIza...` | Gemini key (embeddings) |
+| `EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding model |
+| `EMBEDDING_DIMENSION` | `768` | Vector size |
+| `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed frontend origins (no trailing slash) |
+| `MAX_UPLOAD_MB` | `25` | Maximum audio upload size |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `500` / `100` | Chunking settings |
+| `RETRIEVAL_TOP_K` | `5` | Chunks retrieved per query |
+| `SIMILARITY_THRESHOLD` | `0.4` | Minimum similarity for retrieved chunks |
+| `DEBUG`, `API_RELOAD` | `False` in production | Development helpers |
 
-```python
-from src.core.transcriber import get_transcriber
-from src.core.chunker import get_chunker
-from src.core.embedder import get_embeddings_generator
-from src.rag.vector_store import get_vector_store
-from src.rag.retriever import get_retriever
-from src.analysis.summarizer import get_summarizer
-from src.analysis.sentiment import get_sentiment_analyzer
-from src.analysis.action_items import get_action_item_extractor
-from src.analysis.qa import get_qa_engine
-from pathlib import Path
+### Frontend (`frontend/.env`)
 
-# Step 1: Transcribe
-transcriber = get_transcriber()
-result = transcriber.transcribe(Path("path/to/audio.wav"))
-text = result["text"]
+| Variable | Example | Purpose |
+|---|---|---|
+| `VITE_API_URL` | `http://localhost:8000` | Backend base URL, no trailing slash. It is baked in at build time, so redeploy after changing it. |
 
-# Step 2: Summarize
-summarizer = get_summarizer()
-summary = summarizer.summarize_full(text)
-print(summary["summary"])
+---
 
-# Step 3: Sentiment Analysis
-analyzer = get_sentiment_analyzer()
-sentiment = analyzer.analyze_overall(text)
-print(sentiment["analysis"])
+## 🔌 API reference
 
-# Step 4: Action Items
-extractor = get_action_item_extractor()
-actions = extractor.extract_action_items(text)
-print(actions["action_items"])
+Interactive docs are available at `/docs` on the backend.
 
-# Step 5: Q&A
-qa_engine = get_qa_engine()
-answer = qa_engine.answer_question("What are the key points?")
-print(answer["answer"])
-```
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | API information |
+| GET | `/health` | Health check and provider info |
+| POST | `/upload` | Upload an audio file |
+| POST | `/transcribe` | Transcribe an uploaded file by path |
+| POST | `/process-audio-file` | Upload, transcribe, chunk, embed and index in one call |
+| POST | `/process-conversation` | Same pipeline for a file already on the server |
+| POST | `/retrieve` | Semantic search over indexed chunks |
+| POST | `/summarize` | `full`, `bullet_points` or `contextual` |
+| POST | `/sentiment` | `overall`, `by_speaker`, `by_topic`, `issues`, `satisfaction` |
+| POST | `/action-items` | `full`, `decisions_only`, `deadlines_only`, `risks_only` |
+| POST | `/qa` | Answer a question (optionally with supplied context) |
+| POST | `/search-explain` | Search and explain results |
+| POST | `/analyze` | Summary, sentiment, actions, themes and risks in one call |
+| GET | `/vector-store/stats` | Index statistics |
+| POST | `/vector-store/clear` | Clear the index |
 
-### Option 3: Run Example Demo
-
-```bash
-# Set your API key first
-export OPENAI_API_KEY="sk-xxxxxxxxxxxxx"
-
-# Run demo
-python examples/demo.py
-```
-
-## 📊 API Examples
-
-### Example 1: Transcribe Audio
-
-```bash
-curl -X POST "http://localhost:8000/transcribe" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "audio_path": "data/conversation.wav",
-    "language": "en"
-  }'
-```
-
-### Example 2: Process Conversation
-
-```bash
-curl -X POST "http://localhost:8000/process-conversation" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "audio_path": "data/conversation.wav"
-  }'
-```
-
-### Example 3: Retrieve Context
-
-```bash
-curl -X POST "http://localhost:8000/retrieve" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "What are the action items?",
-    "top_k": 5,
-    "threshold": 0.3
-  }'
-```
-
-### Example 4: Summarize
+**Example**
 
 ```bash
 curl -X POST "http://localhost:8000/summarize" \
   -H "Content-Type: application/json" \
-  -d '{
-    "text": "Lorem ipsum conversation text...",
-    "type": "bullet_points"
-  }'
+  -d '{"text": "Customer: My order has not arrived. Agent: I will check tracking and update you by Friday.", "type": "bullet_points"}'
 ```
-
-### Example 5: Question Answering
-
-```bash
-curl -X POST "http://localhost:8000/qa" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "question": "What did the client say about pricing?"
-  }'
-```
-
-### Example 6: Comprehensive Analysis
-
-```bash
-curl -X POST "http://localhost:8000/analyze" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "text": "Lorem ipsum conversation text...",
-    "include_summary": true,
-    "include_sentiment": true,
-    "include_action_items": true,
-    "include_themes": true,
-    "include_risks": true
-  }'
-```
-
-## 🏗️ Project Structure
-
-```
-convosphere/
-├── PROJECT_BRIEF.md           # Problem statement
-├── README.md                  # This file
-├── requirements.txt           # Dependencies
-├── config.py                  # Configuration
-├── src/
-│   ├── __init__.py
-│   ├── core/                  # Core functionality
-│   │   ├── transcriber.py     # Audio → Text
-│   │   ├── chunker.py         # Text → Chunks
-│   │   └── embedder.py        # Text → Embeddings
-│   ├── rag/                   # RAG Pipeline
-│   │   ├── vector_store.py    # FAISS management
-│   │   └── retriever.py       # Context retrieval
-│   ├── analysis/              # Analysis modules
-│   │   ├── llm_client.py      # LLM integration
-│   │   ├── summarizer.py      # Summarization
-│   │   ├── sentiment.py       # Sentiment analysis
-│   │   ├── action_items.py    # Action extraction
-│   │   └── qa.py             # Question answering
-│   ├── api/                   # FastAPI server
-│   │   ├── main.py           # API endpoints
-│   │   └── models.py         # Request/response models
-│   └── utils.py              # Utility functions
-├── data/                      # Sample data
-├── models/                    # Downloaded models & indices
-├── examples/
-│   └── demo.py               # Example usage
-└── logs/                     # Application logs
-```
-
-## 🔧 Configuration
-
-Edit `config.py` to customize:
-
-```python
-# Text chunking
-CHUNK_SIZE = 500              # Characters per chunk
-CHUNK_OVERLAP = 100           # Overlap between chunks
-
-# Embeddings
-EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-EMBEDDING_DIMENSION = 384
-
-# RAG
-RETRIEVAL_TOP_K = 5           # Top-k results to retrieve
-SIMILARITY_THRESHOLD = 0.5    # Minimum similarity score
-
-# LLM
-MAX_TOKENS = 2000
-TEMPERATURE = 0.7
-TOP_P = 0.9
-```
-
-## 📚 Supported Analyses
-
-### Summarization Types
-- `full` - Comprehensive summary
-- `bullet_points` - Key discussion points
-- `contextual` - Business-focused summary
-
-### Sentiment Analysis Types
-- `overall` - Overall sentiment
-- `by_speaker` - Per-speaker sentiment
-- `by_topic` - Topic-based sentiment
-- `issues` - Issue detection
-- `satisfaction` - Satisfaction analysis
-
-### Action Items Types
-- `full` - Complete action items
-- `decisions_only` - Decisions only
-- `deadlines_only` - Deadlines only
-- `risks_only` - Risks and blockers
-
-## 🚨 Error Handling
-
-The system includes comprehensive error handling:
-
-```python
-{
-    "detail": "Error message",
-    "error_code": "ERROR_CODE",
-    "timestamp": "2026-04-07T10:30:00"
-}
-```
-
-## 📊 Performance Tips
-
-1. **Chunking**: Use appropriate chunk size for your domain
-2. **Batch Processing**: Process multiple items at once when possible
-3. **Caching**: Enable caching for frequently accessed queries
-4. **Model Selection**: Use smaller Whisper models for faster processing
-5. **Vector DB**: Index is automatically cached for fast retrieval
-
-## 🧪 Testing
-
-Run tests with:
-
-```bash
-pytest tests/ -v
-```
-
-## 🔐 Security
-
-- Store API keys in environment variables (never commit)
-- Use `.env` file for local development
-- Validate all inputs before processing
-- Sanitize outputs before returning
-
-## 📝 Logging
-
-Logs are saved to `logs/` directory. Configure in `config.py`:
-
-```python
-LOG_LEVEL = "INFO"
-LOG_FORMAT = "json"  # or "standard"
-```
-
-## 🤝 Contributing
-
-To extend the system:
-
-1. Add new analysis type to `src/analysis/`
-2. Update API models in `src/api/models.py`
-3. Add endpoint in `src/api/main.py`
-4. Add tests
-
-## 📄 License
-
-This project is provided as-is for educational and commercial use.
-
-## 🆘 Troubleshooting
-
-### Issue: "OPENAI_API_KEY not set"
-**Solution**: Set environment variable
-```bash
-export OPENAI_API_KEY="sk-xxxxx"
-```
-
-### Issue: "Audio format not supported"
-**Solution**: Convert using FFmpeg
-```bash
-ffmpeg -i input.m4a -acodec pcm_s16le -ar 16000 output.wav
-```
-
-### Issue: "FAISS index empty"
-**Solution**: Process conversation first using `/process-conversation` endpoint
-
-### Issue: Slow retrieval
-**Solution**: Reduce `RETRIEVAL_TOP_K` or increase `SIMILARITY_THRESHOLD`
-
-## 📚 Further Reading
-
-- [Whisper Documentation](https://github.com/openai/whisper)
-- [FAISS Documentation](https://faiss.ai/)
-- [Sentence Transformers](https://www.sbert.net/)
-- [FastAPI Documentation](https://fastapi.tiangolo.com/)
-- [Retrieval-Augmented Generation](https://arxiv.org/abs/2005.11401)
-
-## 📞 Support
-
-For issues or questions:
-1. Check the troubleshooting section
-2. Review example usage in `examples/demo.py`
-3. Check API documentation at `/docs`
 
 ---
 
-**Version**: 1.0.0  
-**Last Updated**: April 2026  
-**Status**: Production Ready
+## ☁️ Deployment (free tier)
+
+### Backend on Render
+
+| Setting | Value |
+|---|---|
+| Runtime | Python 3 |
+| Build command | `pip install -r requirements.txt` |
+| Start command | `uvicorn src.api.main:app --host 0.0.0.0 --port $PORT` |
+| Instance type | Free |
+
+Environment variables: `PYTHON_VERSION`, `LLM_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `GEMINI_API_KEY`, `DEBUG=False`, `API_RELOAD=False`, `ENVIRONMENT=production`, and `CORS_ORIGINS=https://convo-sphere-seven.vercel.app`.
+
+### Frontend on Vercel
+
+| Setting | Value |
+|---|---|
+| Root directory | `frontend` |
+| Framework preset | Vite |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+| Environment variable | `VITE_API_URL` = your Render URL |
+
+### Free-tier limits to know about
+
+- **Cold starts:** the Render instance sleeps after about 15 minutes without traffic.
+- **Ephemeral storage:** uploads and the FAISS index are wiped when the instance restarts. The Transcribe page still works because it sends the transcript with each request, but RAG search on the standalone Q&A page needs the recording re-indexed.
+- **Audio size:** 25 MB per file on Groq's free tier.
+- **Token limits:** Groq's free tier caps tokens per minute, so very long transcripts can return a `413` or `429`. Try a shorter recording or a higher plan.
+- Free-tier limits and model availability change. Check the provider dashboards before relying on them.
+
+---
+
+## 📁 Project structure
+
+```
+convosphere/
+├── config.py                  # Settings (pydantic-settings, reads .env)
+├── requirements.txt           # Backend dependencies
+├── .env.example               # Environment template
+├── mainwindow.png             # Screenshots used in this README
+├── audio.png
+├── audioresult.png
+├── src/
+│   ├── api/
+│   │   ├── main.py            # FastAPI app and endpoints
+│   │   └── models.py          # Request and response schemas
+│   ├── core/
+│   │   ├── transcriber.py     # Groq Whisper transcription
+│   │   ├── chunker.py         # Text chunking
+│   │   └── embedder.py        # Gemini embeddings
+│   ├── rag/
+│   │   ├── vector_store.py    # FAISS index and metadata
+│   │   └── retriever.py       # Retrieval, formatting, MMR reranking
+│   └── analysis/
+│       ├── llm_client.py      # Groq / OpenAI / Gemini client
+│       ├── summarizer.py
+│       ├── sentiment.py
+│       ├── action_items.py
+│       └── qa.py
+├── frontend/
+│   ├── package.json
+│   ├── vite.config.js
+│   └── src/
+│       ├── App.jsx
+│       ├── components/        # Header, Sidebar, StatusCard
+│       ├── pages/             # Dashboard, Transcriber, Summarizer,
+│       │                      # SentimentAnalyzer, ActionItems, QA, Settings
+│       └── services/api.js    # Axios API client
+└── examples/demo.py
+```
+
+---
+
+## 🧰 Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| First request is very slow | The free Render instance is waking up. Wait about a minute and retry. |
+| `404 model_not_found` from Groq | The model was retired. Pick a current one from the Groq console and update `GROQ_MODEL`. |
+| `GEMINI_API_KEY is required` | Add the key to `.env` (or Render), then fully restart the server. Editing `.env` does not trigger `--reload`. |
+| `Missing credentials` error | `GROQ_API_KEY` is missing or `LLM_PROVIDER` is not `groq`. |
+| `413 File too large` | Audio is over `MAX_UPLOAD_MB` (25 MB on the free Groq tier). |
+| CORS error in the browser | Set `CORS_ORIGINS` on the backend to your exact frontend URL, with no trailing slash. |
+| Frontend still calls `localhost` | Set `VITE_API_URL` in Vercel and redeploy. |
+| Q&A finds nothing after a while | The index was reset by a restart. Re-upload and index the recording. |
+
+---
+
+## 🔐 Security notes
+
+- Never commit `.env`. API keys belong in environment variables or your host's secrets panel.
+- Restrict `CORS_ORIGINS` to your frontend URL in production.
+- Rotate any key that has ever been committed or shared.
+
+---
+
+## 🗺️ Roadmap
+
+- Durable vector storage so the index survives restarts
+- Speaker diarization
+- Authentication and per-user workspaces
+- Streaming and long-audio chunking beyond the 25 MB limit
+
+---
+
+## 📄 License
+
+Provided as-is for educational use. Add a `LICENSE` file if you want to specify terms.
+
+---
+
+<p align="center">Built with FastAPI, React, Groq and Gemini.</p>
