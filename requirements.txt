@@ -9,7 +9,7 @@ pydantic-settings>=2.1
 fastapi>=0.110
 uvicorn[standard]
 httpx>=0.27
-python-multipart
+python-multipart==0.0.20
 
 # LLM + Groq Whisper (OpenAI-compatible client)
 openai>=1.30
