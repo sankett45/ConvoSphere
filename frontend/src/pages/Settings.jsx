@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { FiRefreshCw, FiTrash2, FiCheck } from 'react-icons/fi'
-import { apiService } from '../services/api'
+import { apiService, API_BASE_URL } from '../services/api'
 
 function Settings() {
   const [stats, setStats] = useState(null)
@@ -111,17 +111,17 @@ function Settings() {
           <div className="space-y-4">
             <div className="pb-3 border-b border-gray-200">
               <p className="text-sm text-gray-600">Base URL</p>
-              <p className="font-semibold text-gray-800 mt-1">http://localhost:8000</p>
+              <p className="font-semibold text-gray-800 mt-1">{API_BASE_URL}</p>
             </div>
 
             <div className="pb-3 border-b border-gray-200">
               <p className="text-sm text-gray-600">Frontend URL</p>
-              <p className="font-semibold text-gray-800 mt-1">http://localhost:3000</p>
+              <p className="font-semibold text-gray-800 mt-1">{window.location.origin}</p>
             </div>
 
             <div className="pb-3 border-b border-gray-200">
               <p className="text-sm text-gray-600">Environment</p>
-              <p className="font-semibold text-gray-800 mt-1">Development</p>
+              <p className="font-semibold text-gray-800 mt-1">{import.meta.env.MODE}</p>
             </div>
 
             <div>
@@ -133,7 +133,7 @@ function Settings() {
             </div>
 
             <a
-              href="http://localhost:8000/docs"
+              href={`${API_BASE_URL}/docs`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-primary w-full text-center mt-6"

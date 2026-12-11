@@ -159,15 +159,21 @@ class LLMClient:
 
         messages.append({"role": "user", "content": prompt})
 
+        kwargs = {}
+        if "gpt-oss" in settings.GROQ_MODEL:
+            # Reasoning model: keep thinking short, leave headroom for the answer
+            kwargs["extra_body"] = {"reasoning_effort": "low"}
+            max_tokens = max_tokens + 1000
+
         response = self.client.chat.completions.create(
             model=settings.GROQ_MODEL,
             messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
+            **kwargs,
         )
 
-        return response.choices[0].message.content
-
+        return response.choices[0].message.content or ""
 
 # Global LLM client instance
 _llm_client = None

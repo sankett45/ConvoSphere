@@ -21,7 +21,7 @@ function Sidebar({ isOpen, currentPage, menuItems, onNavigate }) {
         {/* Logo */}
         <div className="p-6 border-b border-gray-700">
           <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-green-400 bg-clip-text text-transparent">
-            ✨ ConvAI
+            ✨ ConvoSphere
           </h2>
           <p className="text-xs text-gray-400 mt-1">Conversation Intelligence</p>
         </div>

@@ -41,14 +41,14 @@ ENV/
 
 # Node
 node_modules/
-package-lock.json
+
 dist/
 
 # Environment
+# Environment variables
 .env
-.env.local
-.env.*.local
-
+.env.*
+!.env.example
 # Models & Data
 models/
 data/

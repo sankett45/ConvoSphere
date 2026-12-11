@@ -1,12 +1,11 @@
 import axios from 'axios'
 
-const API_BASE_URL = 'http://localhost:8000'
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  timeout: 300000,
+  headers: { 'Content-Type': 'application/json' },
 })
 
 export const apiService = {
@@ -14,11 +13,11 @@ export const apiService = {
   getHealth: () => api.get('/health'),
 
   // Transcription
-  transcribe: (audioPath, language = 'en') =>
+  transcribe: (audioPath, language = null) =>
     api.post('/transcribe', { audio_path: audioPath, language }),
 
   // Processing
-  processConversation: (audioPath, language = 'en') =>
+  processConversation: (audioPath, language = null) =>
     api.post('/process-conversation', { audio_path: audioPath, language }),
 
   // Retrieval
@@ -52,25 +51,27 @@ export const apiService = {
     }),
   
   // Audio Upload
-  uploadAudio: (file) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    return api.post('/upload', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    })
-  },
+ uploadAudio: (file) => {
+  const formData = new FormData()
+  formData.append('file', file)
 
-  processAudioFile: (file) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    return api.post('/process-audio-file', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    })
-  },
+  return api.post('/upload', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  })
+},
+
+processUploadedAudio: async (file, language = null) => {
+  const uploadResponse = await apiService.uploadAudio(file)
+
+  const audioPath = uploadResponse.data.filepath
+
+  return api.post('/process-conversation', {
+    audio_path: audioPath,
+    language,
+  })
+},
 
   // Vector Store
   getVectorStoreStats: () => api.get('/vector-store/stats'),
