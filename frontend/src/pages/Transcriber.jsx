@@ -87,61 +87,93 @@ function Transcriber() {
   }
 
   const handleProcess = async (mode) => {
-    if (!file) {
-      setError('Please select an audio file first')
-      return
+  if (!file) {
+    setError('Please select an audio file first')
+    return
+  }
+
+  try {
+    setLoading(true)
+    setError(null)
+    setResult(null)
+
+    setAnalysisResult({
+      summary: null,
+      sentiment: null,
+      actionItems: null
+    })
+
+    localStorage.removeItem('transcription_analysis')
+
+    let newResult = null
+
+    // TRANSCRIBE ONLY
+    if (mode === 'transcribe_only') {
+      setStatus('uploading')
+
+      const uploadRes = await apiService.uploadAudio(file)
+
+      setStatus('transcribing')
+
+      const transcribeRes = await apiService.transcribe(
+        uploadRes.data.filepath
+      )
+
+      newResult = {
+        text: transcribeRes.data.text,
+        language: transcribeRes.data.language,
+        duration: transcribeRes.data.duration,
+        indexed: false
+      }
     }
 
-    try {
-      setLoading(true)
-      setError(null)
-      setResult(null)
-      // Clear previous analysis
-      setAnalysisResult({ summary: null, sentiment: null, actionItems: null })
-      localStorage.removeItem('transcription_analysis')
-      
-      let newResult = null
-      if (mode === 'transcribe_only') {
-        setStatus('uploading')
-        // Perform upload first
-        const uploadRes = await apiService.uploadAudio(file)
-        
-        setStatus('transcribing')
-        // Trigger transcription using filepath
-        const transcribeRes = await apiService.transcribe(uploadRes.data.filepath)
-        
-        newResult = {
-          text: transcribeRes.data.text,
-          language: transcribeRes.data.language,
-          duration: transcribeRes.data.duration,
-          indexed: false
-        }
-      } else {
-        setStatus('uploading & processing')
-        // Perform end-to-end upload & process
-        const processRes = await apiService.processAudioFile(file)
-        
-        newResult = {
-          text: processRes.data.transcription,
-          language: 'detected',
-          duration: processRes.data.processing_time_seconds,
-          indexed: true
-        }
+    // TRANSCRIBE + INDEX (RAG)
+    else {
+      setStatus('uploading')
+
+      const uploadRes = await apiService.uploadAudio(file)
+
+      setStatus('transcribing and indexing')
+
+      const processRes = await apiService.processConversation(
+        uploadRes.data.filepath
+      )
+
+      newResult = {
+        text: processRes.data.transcription,
+        language: 'detected',
+        duration: processRes.data.processing_time_seconds,
+        indexed: processRes.data.embedding_status === 'success'
       }
-      
-      setResult(newResult)
-      setPersistedFileName(file.name)
-      localStorage.setItem('transcription_result', JSON.stringify(newResult))
-      localStorage.setItem('transcription_file_name', file.name)
-      setStatus('success')
-    } catch (err) {
-      setError(err.response?.data?.detail || 'An error occurred during audio processing. Make sure python-multipart is installed on the backend.')
-      setStatus('error')
-      console.error(err)
-    } finally {
-      setLoading(false)
     }
+
+    setResult(newResult)
+    setPersistedFileName(file.name)
+
+    localStorage.setItem(
+      'transcription_result',
+      JSON.stringify(newResult)
+    )
+
+    localStorage.setItem('transcription_file_name', file.name)
+
+    setStatus('success')
+
+  } catch (err) {
+    console.error('Audio processing error:', err)
+
+    setError(
+      err.response?.data?.detail ||
+      err.message ||
+      'Audio processing failed. Please check the backend logs.'
+    )
+
+    setStatus('error')
+
+  } finally {
+    setLoading(false)
   }
+}
 
   const handleGetAnalysis = async (type) => {
     if (!result || !result.text) return
